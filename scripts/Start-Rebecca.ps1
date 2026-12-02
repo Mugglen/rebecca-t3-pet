@@ -14,6 +14,6 @@ try {
     $message=$_.Exception.Message
     if($SmokeTest){throw}
     Add-Type -AssemblyName PresentationFramework
-    [Windows.MessageBox]::Show(('瑞贝卡未能启动。'+[Environment]::NewLine+$message+[Environment]::NewLine+'请检查 config.local.json 与 README。'),'Rebecca · T3 Pet')|Out-Null
+    [Windows.MessageBox]::Show(('桌宠未能启动。'+[Environment]::NewLine+$message+[Environment]::NewLine+'请检查 config.local.json 与 README。'),'T3 桌宠')|Out-Null
     exit 1
 }

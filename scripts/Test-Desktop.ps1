@@ -66,6 +66,34 @@ try{
     $settingsPath=Join-Path $OutputDirectory 'settings.json';Save-RebeccaViewState $view $settingsPath
     Restore-RebeccaViewState $view $settingsPath
     Assert-Test ([IO.File]::Exists($settingsPath)) 'View preferences not saved.'
+    $legacy = Get-Content -Raw -Encoding UTF8 $settingsPath | ConvertFrom-Json
+    $legacy.PSObject.Properties.Remove('character')
+    $legacy.scale=1.2
+    [IO.File]::WriteAllText($settingsPath, ($legacy | ConvertTo-Json))
+    Restore-RebeccaViewState $view $settingsPath
+    Assert-Test ($view.CharacterId -eq 'rebecca' -and $view.Scale -eq 1.2) 'Preferences from before character selection were not restored.'
+    $characterMenu = New-RebeccaCharacterMenu $view $settingsPath
+    Assert-Test (($characterMenu.Items.Tag -join ',') -eq 'rebecca,louise,ju-fufu,maomao') 'Character menu is incomplete.'
+    foreach ($item in $characterMenu.Items) {
+        # Fail directly on a missing package before exercising the interactive error dialog.
+        Set-RebeccaCharacter $view $item.Tag
+        Assert-Test ($view.Frames.Count -eq 6 -and $null -ne $view.WorkingAnimation) ("Incomplete assets for " + $item.Tag)
+    }
+    $view.Paused=$false; Set-RebeccaAnimation $view
+    $oldClock=$view.WorkingClock
+    $characterMenu.Items[1].RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
+    Assert-Test ($view.CharacterId -eq 'louise' -and $view.State -eq 'working' -and $view.Scale -eq 1.2) 'Switch did not preserve state and scale.'
+    Assert-Test ($null -ne $view.WorkingClock -and -not [object]::ReferenceEquals($oldClock,$view.WorkingClock)) 'Switch did not replace the working animation.'
+    Assert-Test (@($characterMenu.Items | Where-Object IsChecked).Count -eq 1 -and $characterMenu.Items[1].IsChecked) 'Menu did not mark the selected character.'
+    Set-RebeccaCharacter $view 'rebecca'
+    Restore-RebeccaViewState $view $settingsPath
+    Assert-Test ($view.CharacterId -eq 'louise' -and $null -ne $view.WorkingClock) 'Menu choice did not survive restoring settings.'
+    $view.Paused=$true; Set-RebeccaAnimation $view
+    Set-RebeccaCharacter $view 'ju-fufu'
+    Assert-Test ($null -eq $view.WorkingClock -and [object]::ReferenceEquals($view.Character.Source,$view.Frames['working'])) 'Switching while paused lost the static pose.'
+    $snapshot.state='incompatible'; Set-RebeccaVisual $view $snapshot
+    Set-RebeccaCharacter $view 'maomao'
+    Assert-Test ([object]::ReferenceEquals($view.Character.Source,$view.Frames['offline'])) 'Incompatible state left the previous character on screen.'
 }finally{$view.Window.Close()}
 $animationResult=& (Join-Path $PSScriptRoot 'Test-Animation.ps1') -OutputDirectory (Join-Path $OutputDirectory 'animation') -PassThru
 $topmostResult=& (Join-Path $PSScriptRoot 'Test-Topmost.ps1') -OutputDirectory (Join-Path $OutputDirectory 'topmost') -PassThru
