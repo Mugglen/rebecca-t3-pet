@@ -1,11 +1,13 @@
 ﻿param([ValidateSet('live','demo')][string]$Mode='live',[string]$ConfigPath='', [switch]$SmokeTest, [int]$SmokeSeconds=2, [ValidateRange(0,600)][int]$AutoCloseSeconds=0)
 $ErrorActionPreference='Stop'
-$root=Split-Path -Parent $PSScriptRoot
+$root=[IO.Path]::GetDirectoryName($PSScriptRoot)
 try {
     if ([IO.Path]::GetPathRoot([IO.Path]::GetFullPath($root)) -ine 'D:\') { throw 'Rebecca must run from a D: project directory.' }
-    [IO.Directory]::CreateDirectory((Join-Path $root 'tmp'))|Out-Null
-    $env:TEMP=Join-Path $root 'tmp';$env:TMP=$env:TEMP
-    $env:PSModuleAnalysisCachePath=Join-Path $env:TEMP 'PowerShellModuleCache'
+    $runtimeTemp=[IO.Path]::Combine($root,'tmp','runtime')
+    [void][IO.Directory]::CreateDirectory($runtimeTemp)
+    $env:TEMP=$runtimeTemp
+    $env:TMP=$runtimeTemp
+    $env:PSModuleAnalysisCachePath=[IO.Path]::Combine($runtimeTemp,'PowerShellModuleCache')
     Import-Module (Join-Path $root 'app\Desktop.psm1') -Force
     $root=Assert-RebeccaOutputRoot $root
     $config=Read-RebeccaConfig $root $ConfigPath

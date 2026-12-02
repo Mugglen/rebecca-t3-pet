@@ -159,7 +159,7 @@ function Initialize-RebeccaWindowLayerNative {
     if ('RebeccaPet.WindowLayerNative' -as [type]) { return }
     # Add-Type invokes the C# compiler on Windows PowerShell 5.1. Keep its
     # scratch files on D:, including when New-RebeccaView is called directly.
-    $temporary=Join-Path (Assert-RebeccaOutputRoot $Root) 'tmp'
+    $temporary=Join-Path (Assert-RebeccaOutputRoot $Root) 'tmp\runtime'
     [IO.Directory]::CreateDirectory($temporary)|Out-Null
     $previousTemp=$env:TEMP; $previousTmp=$env:TMP
     try {

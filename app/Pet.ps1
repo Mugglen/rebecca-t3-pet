@@ -10,8 +10,8 @@ $ErrorActionPreference='Stop'
 Import-Module (Join-Path $PSScriptRoot 'Desktop.psm1') -Force
 $root=Assert-RebeccaOutputRoot $ProjectRoot
 if ([Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') { throw 'The desktop pet requires PowerShell -STA.' }
-foreach($directory in @('data','logs','tmp')) { [IO.Directory]::CreateDirectory((Join-Path $root $directory)) | Out-Null }
-$env:TEMP=Join-Path $root 'tmp'; $env:TMP=$env:TEMP; $env:PYTHONDONTWRITEBYTECODE='1'
+foreach($directory in @('data','logs','tmp\runtime')) { [IO.Directory]::CreateDirectory((Join-Path $root $directory)) | Out-Null }
+$env:TEMP=Join-Path $root 'tmp\runtime'; $env:TMP=$env:TEMP; $env:PYTHONDONTWRITEBYTECODE='1'
 $data=Join-Path $root 'data'
 $settingsPath=Join-Path $data 'desktop-settings.json'
 $mutex=$null; $ownsMutex=$false; $monitor=$null; $run=$null; $timer=$null; $view=$null
