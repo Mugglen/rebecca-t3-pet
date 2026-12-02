@@ -1,5 +1,12 @@
 ﻿Set-StrictMode -Version 2.0
 
+$script:CharacterNames = [ordered]@{
+    rebecca = '瑞贝卡'
+    louise = '露易丝'
+    'ju-fufu' = '橘福福'
+    maomao = '猫猫'
+}
+
 function Assert-RebeccaOutputRoot {
     param([Parameter(Mandatory=$true)][string]$Path)
     $full = [IO.Path]::GetFullPath($Path)
@@ -152,7 +159,7 @@ function Initialize-RebeccaWindowLayerNative {
     if ('RebeccaPet.WindowLayerNative' -as [type]) { return }
     # Add-Type invokes the C# compiler on Windows PowerShell 5.1. Keep its
     # scratch files on D:, including when New-RebeccaView is called directly.
-    $temporary=Join-Path (Assert-RebeccaOutputRoot $Root) 'tmp'
+    $temporary=Join-Path (Assert-RebeccaOutputRoot $Root) 'tmp\runtime'
     [IO.Directory]::CreateDirectory($temporary)|Out-Null
     $previousTemp=$env:TEMP; $previousTmp=$env:TMP
     try {
@@ -225,12 +232,20 @@ function Restore-RebeccaTopmost {
     return (([RebeccaPet.WindowLayerNative]::GetWindowLongW($handle,-20) -band 0x8) -ne 0)
 }
 
-function New-RebeccaView {
-    param([string]$Root, [hashtable]$Config, [ValidateSet('live','demo')][string]$Mode='live')
-    Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
-    Initialize-RebeccaWindowLayerNative $Root
-    $atlasPath = Join-Path $Root 'assets\rebecca-atlas.png'
-    if (-not [IO.File]::Exists($atlasPath)) { throw 'Character asset is missing: assets/rebecca-atlas.png' }
+function Set-RebeccaCharacter {
+    param($Context, [string]$CharacterId)
+    if (-not $script:CharacterNames.Contains($CharacterId)) { throw "未知桌宠角色 $CharacterId" }
+    if ($Context.CharacterId -eq $CharacterId) { return }
+    if ($CharacterId -eq 'rebecca') {
+        $assetDir = Join-Path $Context.Root 'assets'
+        $atlasPath = Join-Path $assetDir 'rebecca-atlas.png'
+        $animationPath = Join-Path $assetDir 'rebecca-working-typing.gif'
+    } else {
+        $assetDir = Join-Path $Context.Root "assets\characters\$CharacterId"
+        $atlasPath = Join-Path $assetDir 'atlas.png'
+        $animationPath = Join-Path $assetDir 'working.gif'
+    }
+    if (-not [IO.File]::Exists($atlasPath)) { throw "缺少角色图集 $atlasPath" }
     $bitmap = New-Object Windows.Media.Imaging.BitmapImage
     $bitmap.BeginInit(); $bitmap.CacheOption = [Windows.Media.Imaging.BitmapCacheOption]::OnLoad
     $bitmap.UriSource = New-Object Uri($atlasPath); $bitmap.EndInit(); $bitmap.Freeze()
@@ -243,14 +258,58 @@ function New-RebeccaView {
         $rectangle = New-Object Windows.Int32Rect($cellX, $cellY, $cellW, $cellH)
         $crop = New-Object Windows.Media.Imaging.CroppedBitmap($bitmap, $rectangle); $crop.Freeze(); $frames[$states[$i]] = $crop
     }
-    foreach ($pose in @('idle','working')) {
-        $posePath = Join-Path $Root ('assets\rebecca-'+$pose+'-seated.png')
-        if (-not [IO.File]::Exists($posePath)) { throw ('Character asset is missing: assets/rebecca-'+$pose+'-seated.png') }
-        $seated = New-Object Windows.Media.Imaging.BitmapImage
-        $seated.BeginInit(); $seated.CacheOption = [Windows.Media.Imaging.BitmapCacheOption]::OnLoad
-        $seated.UriSource = New-Object Uri($posePath); $seated.EndInit(); $seated.Freeze()
-        $frames[$pose] = $seated
+    if ($CharacterId -eq 'rebecca') {
+        foreach ($pose in @('idle','working')) {
+            $posePath = Join-Path $assetDir "rebecca-$pose-seated.png"
+            if (-not [IO.File]::Exists($posePath)) { throw "缺少坐姿素材 $posePath" }
+            $seated = New-Object Windows.Media.Imaging.BitmapImage
+            $seated.BeginInit(); $seated.CacheOption = [Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+            $seated.UriSource = New-Object Uri($posePath); $seated.EndInit(); $seated.Freeze()
+            $frames[$pose] = $seated
+        }
     }
+    # Decode the new assets before replacing the character currently on screen.
+    $animation = Read-RebeccaGifAnimation $animationPath
+    $Context.Frames = $frames
+    $Context.WorkingAnimation = $animation
+    $Context.CharacterId = $CharacterId
+    $Context.Window.Title = $script:CharacterNames[$CharacterId] + ' · T3 Pet'
+    if ($null -ne $Context.Snapshot) {
+        $Context.State = ''
+        Set-RebeccaVisual $Context $Context.Snapshot
+    }
+}
+
+function New-RebeccaCharacterMenu {
+    param($Context, [string]$SettingsPath)
+    $menu = New-Object Windows.Controls.MenuItem
+    $menu.Header = '切换角色'
+    foreach ($id in $script:CharacterNames.Keys) {
+        $item = New-Object Windows.Controls.MenuItem
+        $item.Header = $script:CharacterNames[$id]
+        $item.Tag = $id
+        $item.IsCheckable = $true
+        $item.IsChecked = $Context.CharacterId -eq $id
+        $item.Add_Click({
+            param($sender, $event)
+            try {
+                Set-RebeccaCharacter $Context $sender.Tag
+                Save-RebeccaViewState $Context $SettingsPath
+            } catch {
+                [Windows.MessageBox]::Show($Context.Window, $_.Exception.Message, '桌宠角色') | Out-Null
+            } finally {
+                foreach ($choice in $menu.Items) { $choice.IsChecked = $choice.Tag -eq $Context.CharacterId }
+            }
+        }.GetNewClosure())
+        [void]$menu.Items.Add($item)
+    }
+    return $menu
+}
+
+function New-RebeccaView {
+    param([string]$Root, [hashtable]$Config, [ValidateSet('live','demo')][string]$Mode='live')
+    Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+    Initialize-RebeccaWindowLayerNative $Root
     [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Rebecca · T3 Pet" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Width="320" Height="385" Topmost="True">
   <Grid>
@@ -274,12 +333,13 @@ function New-RebeccaView {
         Window=$window; Character=$window.FindName('Character'); Badge=$window.FindName('Badge')
         ModeLabel=$window.FindName('ModeLabel'); StateLabel=$window.FindName('StateLabel')
         Message=$window.FindName('Message'); Counts=$window.FindName('Counts')
-        Frames=$frames; State=''; Snapshot=$null; Mode=$Mode; Paused=$false
-        WorkingAnimation=(Read-RebeccaGifAnimation (Join-Path $Root 'assets\rebecca-working-typing.gif'))
+        Root=$Root; CharacterId=''; Frames=$null; State=''; Snapshot=$null; Mode=$Mode; Paused=$false
+        WorkingAnimation=$null
         WorkingClock=$null; IsClosed=$false; TopmostRequested=[bool]$Config.topmost
         Scale=[double]$Config.scale; Config=$Config; LastPosition=$null
     }
     $context.Window.Add_Closed({$context.IsClosed=$true;Stop-RebeccaAnimation $context}.GetNewClosure())
+    Set-RebeccaCharacter $context 'rebecca'
     Set-RebeccaTopmost $context $Config.topmost
     if ($Mode -eq 'demo') { $context.ModeLabel.Text='演示 · 模拟状态'; $context.ModeLabel.Foreground='#FFCF75' }
     if ($Config.project_ids.Count -gt 0) { $context.ModeLabel.Text += ' · 指定项目' }
@@ -359,8 +419,18 @@ function Set-RebeccaAnimation {
 
 function Save-RebeccaViewState {
     param($Context, [string]$Path)
-    $settings=@{left=$Context.Window.Left;top=$Context.Window.Top;scale=$Context.Scale;paused=$Context.Paused;topmost=$Context.TopmostRequested}
-    [IO.File]::WriteAllText($Path, ($settings|ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding($false)))
+    $settings=@{left=$Context.Window.Left;top=$Context.Window.Top;scale=$Context.Scale;paused=$Context.Paused;topmost=$Context.TopmostRequested;character=$Context.CharacterId}
+    $temporary = $Path + '.' + [Guid]::NewGuid().ToString('N') + '.tmp'
+    try {
+        [IO.File]::WriteAllText($temporary, ($settings|ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding($false)))
+        if ([IO.File]::Exists($Path)) {
+            [IO.File]::Replace($temporary, $Path, [System.Management.Automation.Language.NullString]::Value)
+        } else {
+            [IO.File]::Move($temporary, $Path)
+        }
+    } finally {
+        if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) }
+    }
 }
 
 function Restore-RebeccaViewState {
@@ -379,6 +449,10 @@ function Restore-RebeccaViewState {
         $candidate=New-Object Windows.Rect($left,$top,$Context.Window.Width,$Context.Window.Height)
         $intersection=[Windows.Rect]::Intersect($virtual,$candidate)
         if ($intersection.Width -ge 100 -and $intersection.Height -ge 100) { $Context.Window.Left=$left; $Context.Window.Top=$top } else { Reset-RebeccaPosition $Context }
+        $savedCharacter = $settings.PSObject.Properties['character']
+        if ($null -ne $savedCharacter -and $savedCharacter.Value -is [string] -and $script:CharacterNames.Contains($savedCharacter.Value)) {
+            try { Set-RebeccaCharacter $Context $savedCharacter.Value } catch { Write-Warning $_.Exception.Message }
+        }
         Set-RebeccaAnimation $Context
     } catch { Reset-RebeccaPosition $Context }
 }

@@ -10,8 +10,8 @@ $ErrorActionPreference='Stop'
 Import-Module (Join-Path $PSScriptRoot 'Desktop.psm1') -Force
 $root=Assert-RebeccaOutputRoot $ProjectRoot
 if ([Threading.Thread]::CurrentThread.ApartmentState -ne 'STA') { throw 'The desktop pet requires PowerShell -STA.' }
-foreach($directory in @('data','logs','tmp')) { [IO.Directory]::CreateDirectory((Join-Path $root $directory)) | Out-Null }
-$env:TEMP=Join-Path $root 'tmp'; $env:TMP=$env:TEMP; $env:PYTHONDONTWRITEBYTECODE='1'
+foreach($directory in @('data','logs','tmp\runtime')) { [IO.Directory]::CreateDirectory((Join-Path $root $directory)) | Out-Null }
+$env:TEMP=Join-Path $root 'tmp\runtime'; $env:TMP=$env:TEMP; $env:PYTHONDONTWRITEBYTECODE='1'
 $data=Join-Path $root 'data'
 $settingsPath=Join-Path $data 'desktop-settings.json'
 $mutex=$null; $ownsMutex=$false; $monitor=$null; $run=$null; $timer=$null; $view=$null
@@ -20,7 +20,7 @@ try {
     if (-not $SmokeTest) {
         $mutex=New-Object Threading.Mutex($false,'Local\RebeccaT3Pet.Desktop.v1')
         try { $ownsMutex=$mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $ownsMutex=$true }
-        if (-not $ownsMutex) { Add-Type -AssemblyName PresentationFramework; [Windows.MessageBox]::Show('瑞贝卡已经在运行。请使用她的右键菜单退出。','Rebecca · T3 Pet') | Out-Null; return }
+        if (-not $ownsMutex) { Add-Type -AssemblyName PresentationFramework; [Windows.MessageBox]::Show('桌宠已经在运行。请右键选择「切换角色」。如果菜单中没有这一项，请先退出旧版，再启动新版。','T3 桌宠') | Out-Null; return }
     }
     $view=New-RebeccaView $root $Config $Mode
     Restore-RebeccaViewState $view $settingsPath
@@ -36,7 +36,8 @@ try {
     $context=$view
     $menu=New-Object Windows.Controls.ContextMenu
     $details=New-Object Windows.Controls.MenuItem; $details.Header='状态详情'
-    $details.Add_Click({ $snapshot=$context.Snapshot; $text=('{0}`n来源：{1}  {2}`n模式：{3}' -f $snapshot.message,$snapshot.source.kind,$snapshot.source.version,$snapshot.mode).Replace('`n',[Environment]::NewLine); [Windows.MessageBox]::Show($context.Window,$text,'Rebecca · T3 Pet')|Out-Null }.GetNewClosure())
+    $details.Add_Click({ $snapshot=$context.Snapshot; $text=('{0}`n来源：{1}  {2}`n模式：{3}' -f $snapshot.message,$snapshot.source.kind,$snapshot.source.version,$snapshot.mode).Replace('`n',[Environment]::NewLine); [Windows.MessageBox]::Show($context.Window,$text,$context.Window.Title)|Out-Null }.GetNewClosure())
+    $characters=New-RebeccaCharacterMenu $context $settingsPath
     $pause=New-Object Windows.Controls.MenuItem; $pause.Header='暂停动作'; $pause.IsCheckable=$true; $pause.IsChecked=$context.Paused
     $pause.Add_Click({$context.Paused=$pause.IsChecked; Set-RebeccaAnimation $context}.GetNewClosure())
     $topmost=New-Object Windows.Controls.MenuItem; $topmost.Header='始终置顶'; $topmost.IsCheckable=$true; $topmost.IsChecked=$context.TopmostRequested
@@ -45,7 +46,7 @@ try {
     $smaller=New-Object Windows.Controls.MenuItem; $smaller.Header='缩小'; $smaller.Add_Click({Set-RebeccaSize $context ($context.Scale-0.1)}.GetNewClosure())
     $reset=New-Object Windows.Controls.MenuItem; $reset.Header='回到主屏'; $reset.Add_Click({Reset-RebeccaPosition $context}.GetNewClosure())
     $exit=New-Object Windows.Controls.MenuItem; $exit.Header='退出'; $exit.Add_Click({$context.Window.Close()}.GetNewClosure())
-    foreach($item in @($details,$pause,$topmost,$larger,$smaller,$reset,$exit)) { $menu.Items.Add($item)|Out-Null }
+    foreach($item in @($details,$characters,$pause,$topmost,$larger,$smaller,$reset,$exit)) { $menu.Items.Add($item)|Out-Null }
     $context.Window.ContextMenu=$menu
     $context.Window.Add_KeyDown({param($sender,$event) if($event.Key -eq [Windows.Input.Key]::Escape){$context.Window.Close()}}.GetNewClosure())
     $refresh=[EventHandler]{

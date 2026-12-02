@@ -5,8 +5,8 @@ if /I not "%~d0"=="D:" (
   pause
   exit /b 1
 )
-if not exist "%~dp0tmp" mkdir "%~dp0tmp"
-set "TEMP=%~dp0tmp"
+set "TEMP=%~dp0tmp\runtime"
+if not exist "%TEMP%" mkdir "%TEMP%"
 set "TMP=%TEMP%"
 set "PSModuleAnalysisCachePath=%TEMP%\PowerShellModuleCache"
 start "" powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File "%~dp0scripts\Start-Rebecca.ps1" -Mode live

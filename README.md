@@ -1,23 +1,23 @@
-# 瑞贝卡 · T3 桌宠
+# T3 桌宠
 
-**让瑞贝卡陪你写代码，也替你留意 T3 Code 的运行状态。**
+**右键桌宠，选择「切换角色」，即可在瑞贝卡、露易丝、橘福福和猫猫之间切换。** 下次启动会记住你的选择。
 
-Rebecca T3 Pet 是一个 Windows 桌面伴侣：Q 版瑞贝卡坐在透明悬浮窗口里，任务运行时敲键盘，需要回应、任务完成或连接异常时，通过角色姿势和简短提示告诉你发生了什么。
+这是一个 Windows 桌面伴侣。Q 版角色出现在透明悬浮窗口里，通过姿势和简短提示告诉你 T3 Code 何时正在工作、需要回应、完成任务或遇到连接异常。
 
-<p align="center">
-  <img src="assets/rebecca-working-typing.gif" width="300" alt="瑞贝卡坐着交替敲击小终端的循环工作动画">
-  <br>
-  <em>实际使用的工作动画 · 透明 GIF · 6 帧 / 0.84 秒循环</em>
-</p>
+| 瑞贝卡 | 露易丝 | 橘福福 | 猫猫 |
+| :---: | :---: | :---: | :---: |
+| <img src="assets/rebecca-working-typing.gif" width="165" alt="瑞贝卡敲键盘"> | <img src="assets/characters/louise/working.gif" width="165" alt="露易丝持魔杖读书"> | <img src="assets/characters/ju-fufu/working.gif" width="165" alt="橘福福转动虎威爆米花炉"> | <img src="assets/characters/maomao/working.gif" width="165" alt="猫猫用药臼研磨药草"> |
+| 在小终端上敲键盘 | 用杖尖轻划书页 | 摇动炉盖，爆出玉米花 | 一手扶药臼，一手研药 |
+| [角色参考](references/INDEX.md) | [参考图库](references/louise/index.html) | [角色参考](references/ju-fufu/INDEX.md) | [参考图库](references/maomao/index.html) |
 
-A chibi Rebecca desktop companion for monitoring local T3 Code activity on Windows.
+A Windows desktop companion with selectable characters for monitoring local T3 Code activity.
 
 [快速开始](#快速开始) · [配置与排障](docs/RUNBOOK.md) · [验证记录](docs/VALIDATION.md) · [开发计划](docs/TICKETS.md)
 
 ## 能做什么
 
 - **看见工作状态**：显示正在运行的任务数、待处理请求和连接状态；异步提问与任务运行可以同时显示。
-- **工作时敲键盘**：工作状态循环播放 GIF；待机使用坐姿，其余状态保留现有图集。新增 A–F 候选只作为素材保留，没有启用。
+- **角色动作**：每个角色都有工作动画和六种状态姿势。瑞贝卡沿用坐姿与敲键盘动画。
 - **陪在桌面上**：透明无边框窗口，可拖动、缩放、置顶、回到主屏；右键菜单支持暂停动作和退出。
 - **保持置顶选择**：开启置顶后，意外丢失窗口置顶标志时自动恢复，不抢焦点；手动关闭置顶、隐藏或最小化仍会被尊重。
 - **连接异常可见**：显示断连、过期或版本不兼容；采集器意外退出时自动重试，收到新快照后恢复状态。
@@ -38,18 +38,14 @@ A chibi Rebecca desktop companion for monitoring local T3 Code activity on Windo
 
 桌宠无需模型、API key 或额外 GUI 框架。Python 和 T3 Code 需要自行准备；当前还没有独立安装包。
 
-### 2. 下载并配置
+### 2. 配置项目
 
-在 PowerShell 中执行；目标目录应当尚不存在：
+在包含启动器和 `assets` 的项目目录打开 PowerShell。首次配置时执行以下命令。
 
 ```powershell
-git clone --branch feat/seated-working-pose https://github.com/Mugglen/rebecca-t3-pet.git D:\Projects\rebecca-t3-pet
-Set-Location D:\Projects\rebecca-t3-pet
 Copy-Item config.example.json config.local.json
 notepad config.local.json
 ```
-
-上面检出包含坐姿与工作 GIF 的当前分支，见 [PR #13](https://github.com/Mugglen/rebecca-t3-pet/pull/13)。
 
 将配置中的两个路径改为你机器上的实际位置；下面是示例，路径不会随仓库下载自动创建：
 
@@ -70,6 +66,8 @@ notepad config.local.json
 
 - **真实监控**：先启动 T3 Code，再双击 [Start-Rebecca.cmd](Start-Rebecca.cmd)。
 - **先看效果**：双击 [Demo-Rebecca.cmd](Demo-Rebecca.cmd)。仍需有效的 Python 路径，但不连接 T3，界面会明确标注演示。
+- **切换角色**：右键角色，在「切换角色」子菜单选择名字。任务状态、窗口位置和暂停选择都会保留，首次启动默认显示瑞贝卡。
+- **从旧版升级**：如果右键菜单没有「切换角色」，在旧窗口选择「退出」，再用上面的启动器打开新版。
 - **操作与退出**：拖动角色移动位置，右键打开菜单；选择“退出”或按 Esc 关闭，并清理该实例启动的采集进程。
 
 暂停动作时显示静态工作坐姿；GIF 缺失或损坏也会回退到静态图。更换素材后需重启桌宠。更多配置、日志位置和故障处理见 [运行说明](docs/RUNBOOK.md)。
@@ -110,7 +108,7 @@ PowerShell 5.1 / WPF 桌宠
 | [架构决策](docs/ARCHITECTURE.md) / [状态验证](docs/STATUS-SPIKE.md) | 采集、状态归约与桌面显示的设计依据 |
 | [开发 tickets](docs/TICKETS.md) | 工作项和后续计划 |
 | [运行与测试](docs/RUNBOOK.md#开发验证) / [审查记录](docs/REVIEW.md) | 本地验证命令、已发现问题与修复记录 |
-| [资产生成记录](assets/GENERATION.md) | 当前 PNG/GIF 的完整提示词、来源、哈希与重建方式 |
+| 角色素材记录 | [瑞贝卡](assets/GENERATION.md) · [露易丝](assets/characters/louise/GENERATION.md) · [橘福福](assets/characters/ju-fufu/GENERATION.md) · [猫猫](assets/characters/maomao/GENERATION.md) |
 | [候选素材](assets/candidates/GENERATION.md) | 六张尚未启用的透明候选 PNG；图库 HTML 下载到本机后打开 |
 | [参考来源](references/INDEX.md) / [美术规格](docs/ART-DIRECTION.md) | 角色参考与视觉方向；下载的参考原图不随仓库发布 |
 
@@ -118,4 +116,4 @@ PowerShell 5.1 / WPF 桌宠
 
 ## 项目说明
 
-这是受《赛博朋克：边缘行者》瑞贝卡启发的非官方同人项目，与原作及 T3 Code 官方无隶属关系。运行用角色素材由内置 imagegen 生成，生成过程保存在仓库中；角色及原作相关权利归各自权利人。
+这是非官方同人项目。角色及原作相关权利归各自权利人。
